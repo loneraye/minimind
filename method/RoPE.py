@@ -36,7 +36,7 @@ import torch
 # print(result3)
 # print(result3.shape)
 
-t1 = torch.tensor([1,2,3])
-t2 = t1.unsqueeze(0)
-print(t2)
-print(t2.shape)
+# t1 = torch.tensor([1,2,3])
+# t2 = t1.unsqueeze(0)
+# print(t2)
+# print(t2.shape)
