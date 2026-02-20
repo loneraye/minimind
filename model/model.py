@@ -416,8 +416,8 @@ class MokioMindForCausalLM(PreTrainedModel,GenerationMixin):
         super().__init__(config)
         self.model = MokioMindModel(self.config)
         self.lm_head = nn.Linear(
-            self.config.hidden_size, self.config.vocab_size, bias=False
-            )
+            self.config.hidden_size, self.config.vocab_size, bias=False    # hidden_states [bs,seq_len,hidden_size]
+            )                                                              # -> logits [bs, seq_len, vocab_size] 
         
         # 权重共享
         # 输出层和嵌入层的权重共享
@@ -430,7 +430,7 @@ class MokioMindForCausalLM(PreTrainedModel,GenerationMixin):
             attention_mask:Optional[torch.Tensor]=None,
             past_key_values:Optional[Tuple[Tuple[torch.Tensor]]]=None,
             use_cache:bool=False,
-            Logit_to_keep:Union[int,torch.Tensor]=0, # 一个变量可以是多种指定类型中的任意一种
+            Logit_to_keep:Union[int,torch.Tensor]=0, # 一个变量可以是多种指定类型中的任意一种 默认值是0 也就是全保留 一般用于训练
             **args
         ):
         
@@ -443,13 +443,17 @@ class MokioMindForCausalLM(PreTrainedModel,GenerationMixin):
         )
         # Logit_to_keep是整数，那就保留最后n个位置
         # 生成的时候只需要最后的logit来预测下一个token
+        # slice(-Logit_to_keep, None)：
+        # 这是一个 Python 切片对象。例如，如果 Logit_to_keep = 1，
+        # 那么切片就是 slice(-1, None)，对应 Python 语法里的 [-1:]。
         slices_indices = (
             slice(-Logit_to_keep, None)
             if isinstance(Logit_to_keep, int)
             else Logit_to_keep
         )
-        logits = self.lm_head(hidden_states[:, slices_indices, :])
-
+        logits = self.lm_head(hidden_states[:, slices_indices, :])   # [bs, -logit_to_keep:, vocab_size] if train logit_to_keep=0 else 1
+        # 训练时把所有seq_len位置上的logit都输出是为了一次性把所有seq_len位 也就是到了每一个词的输出保留 加上因果掩码的作用 我们就可以一次性
+        # 完成训练的“并行推理” 从而快速的和label进行loss的计算
         return CausalLMOutputWithPast(
             logits=logits,
             past_key_values=past_key_values,
